@@ -126,7 +126,8 @@ If port 8000 is taken: `python -m http.server 8080` (or any other free port). On
 
 ### Pages
 
-- **[Receiver](web/receiver.html)** — primary trainer-facing page. Connects to the key, draws a live waveform of key state, shows decoded characters in a transcript pane, optional Web Audio sidetone gated by key state.
+- **[Receiver](web/receiver.html)** — connects to the key, draws a live waveform of key state, shows decoded characters in a transcript pane, optional Web Audio sidetone gated by key state.
+- **[Trainer](web/trainer.html)** — drill mode for learning letters. The page picks a random target from a configurable set (dits-and-dahs only → all letters + numbers), plays the audio at the chosen WPM, then waits for you to key it on the device. Green = correct, red = wrong with a "you sent: X" hint. Score, accuracy %, and streak are tracked.
 - **[Config](web/config.html)** — read/write the device's settings (debounce, WPM, normalization, auto-WPM). Changes apply live and persist to NVS flash.
 - **[Scanner](web/scanner.html)** — generic Web Bluetooth explorer. Connects to any BLE device, walks its services and characteristics, lets you read or subscribe per-characteristic. Useful for debugging.
 

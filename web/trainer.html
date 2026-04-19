@@ -37,6 +37,16 @@
 }
 .you-sent.err { color: var(--err); }
 .you-sent.ok { color: var(--ok); }
+.kbd-pill {
+    display: inline-block;
+    padding: 0.1rem 0.45rem;
+    border: 1px solid var(--border);
+    border-radius: 0.3rem;
+    font-family: ui-monospace, monospace;
+    font-size: 0.85rem;
+    color: var(--fg);
+    background: var(--panel-2);
+}
 </style>
 </head>
 <body>
@@ -51,7 +61,8 @@
 
 <div class="panel">
     <div class="row">
-        <button id="connect">Connect</button>
+        <button id="connect">Connect device</button>
+        <button id="keyboard" class="secondary">Use <span class="kbd-pill">Space</span> (no device)</button>
         <button id="disconnect" class="secondary" disabled>Disconnect</button>
         <span id="status" class="status">disconnected</span>
         <span class="grow"></span>
@@ -91,7 +102,7 @@
 
 <div class="panel">
     <div class="target" id="target">—</div>
-    <div class="code" id="code">connect to start</div>
+    <div class="code" id="code">connect a device, or use spacebar to start</div>
     <div class="you-sent" id="youSent">&nbsp;</div>
     <div class="row" style="justify-content:center;">
         <button id="play" class="secondary" disabled>▶ Play</button>
@@ -111,13 +122,15 @@
 </div>
 
 <div class="panel banner">
-    <strong>How it works:</strong> A random letter from your selected set appears as the
-    target. Audio plays at the chosen WPM (turn off if you want pure recognition by sight).
-    Key the letter on your device — this page checks what the firmware decoded against the
-    target. Green = correct, red = wrong (with a "you sent: X" hint so you can see what came
-    through). Skip if you're stuck. Connect first to begin.
+    <strong>How it works:</strong> Pick a practice set. The page shows a random target letter
+    and (by default) plays the reference audio. Send the letter:
+    <ul style="margin:0.4rem 0 0.4rem 1.2rem;">
+        <li><strong>With a device:</strong> click <em>Connect device</em>, then key on your physical Morse key.</li>
+        <li><strong>Without a device:</strong> click <em>Use Space</em>, then hold/release the spacebar like a straight key. Decoding happens locally in the browser using the same timing rules as the firmware.</li>
+    </ul>
+    Green = correct, red = wrong (with a "you sent: X" hint). Skip if you're stuck.
     <br><br>
-    <strong>Tip:</strong> for stable training, set <code>auto_wpm = 0</code> on the
+    <strong>Tip:</strong> for stable training with a device, set <code>auto_wpm = 0</code> on the
     <a href="config.html">Config</a> page so the firmware decodes at a fixed speed instead
     of drifting with your keying.
 </div>
@@ -129,12 +142,17 @@ import {
 } from './js/ble.js';
 import { ENCODE } from './js/morse.js';
 import { MorseAudio } from './js/audio.js';
+import { Decoder } from './js/decoder.js';
+import { KeyboardKey } from './js/keyboard-key.js';
 
 const $ = (id) => document.getElementById(id);
 const audio = new MorseAudio();
+
+let mode = null;          // 'device' | 'keyboard'
 let conn = null;
-let target = '';
-let lastTarget = '';
+let kbd = null;
+let decoder = null;
+let target = '', lastTarget = '';
 let correct = 0, wrong = 0, streak = 0;
 let attempting = false;
 
@@ -164,8 +182,10 @@ function pickNext() {
 
 async function playTarget() {
     if (!target) return;
-    try { await audio.play(target, parseInt($('wpm').value, 10)); } catch (e) { console.warn(e); }
+    try { await audio.play(target, getWpm()); } catch (e) { console.warn(e); }
 }
+
+function getWpm() { return parseInt($('wpm').value, 10) || 15; }
 
 function updateScoreDisplay() {
     $('correct').textContent = String(correct);
@@ -195,6 +215,40 @@ function handleKeyed(ch) {
     updateScoreDisplay();
 }
 
+function activateUI() {
+    $('connect').disabled = true;
+    $('keyboard').disabled = true;
+    $('disconnect').disabled = false;
+    $('play').disabled = false;
+    $('skip').disabled = false;
+}
+
+function deactivateUI() {
+    $('connect').disabled = false;
+    $('keyboard').disabled = false;
+    $('disconnect').disabled = true;
+    $('play').disabled = true;
+    $('skip').disabled = true;
+    $('target').textContent = '—';
+    $('target').className = 'target';
+    $('code').textContent = 'connect a device, or use spacebar to start';
+    $('youSent').textContent = '\u00a0';
+    $('youSent').className = 'you-sent';
+    target = '';
+    attempting = false;
+}
+
+async function teardown() {
+    if (conn?.device?.gatt?.connected) {
+        try { conn.device.gatt.disconnect(); } catch (_) {}
+    }
+    conn = null;
+    if (kbd) { kbd.disable(); kbd = null; }
+    if (decoder) { decoder.stop(); decoder = null; }
+    audio.sidetone(false);
+    mode = null;
+}
+
 $('connect').addEventListener('click', async () => {
     audio.ensure();
     try {
@@ -202,17 +256,13 @@ $('connect').addEventListener('click', async () => {
         conn = await connectMorseKey({
             onDisconnect: () => {
                 setStatus('disconnected', 'err');
-                $('connect').disabled = false;
-                $('disconnect').disabled = true;
-                $('play').disabled = true;
-                $('skip').disabled = true;
+                deactivateUI();
+                teardown();
             },
         });
+        mode = 'device';
         setStatus('connected: ' + conn.device.name, 'ok');
-        $('connect').disabled = true;
-        $('disconnect').disabled = false;
-        $('play').disabled = false;
-        $('skip').disabled = false;
+        activateUI();
 
         const ch = conn.characteristics[CHAR_CHAR];
         await ch.startNotifications();
@@ -237,26 +287,55 @@ $('connect').addEventListener('click', async () => {
     } catch (e) {
         console.error(e);
         setStatus('error: ' + e.message, 'err');
+        teardown();
     }
 });
 
-$('disconnect').addEventListener('click', () => {
-    if (conn?.device?.gatt?.connected) conn.device.gatt.disconnect();
+$('keyboard').addEventListener('click', () => {
+    audio.ensure();
+    mode = 'keyboard';
+    decoder = new Decoder({ wpm: getWpm() });
+    decoder.onChar((c) => {
+        if (c === ' ' || c === '?') return;
+        handleKeyed(c.toUpperCase());
+    });
+    decoder.start();
+
+    kbd = new KeyboardKey({ key: ' ' });
+    kbd.onKey((ev) => {
+        decoder.onKeyEvent(ev);
+        if ($('sidetone').checked) audio.sidetone(ev.type === 1);
+    });
+    kbd.enable();
+
+    setStatus('keyboard mode (Space)', 'ok');
+    activateUI();
+    pickNext();
+});
+
+$('disconnect').addEventListener('click', async () => {
+    await teardown();
+    deactivateUI();
+    setStatus('disconnected', 'err');
 });
 
 async function pushWpm() {
+    if (mode === 'keyboard') {
+        if (decoder) decoder.setWpm(getWpm());
+        return;
+    }
     if (!conn) return;
     try {
         const cfgChar = conn.characteristics[CHAR_CONFIG];
         const dv = await cfgChar.readValue();
         const cfg = parseConfig(dv);
-        cfg.target_wpm = Math.max(5, Math.min(40, parseInt($('wpm').value, 10) || 15));
+        cfg.target_wpm = Math.max(5, Math.min(40, getWpm()));
         await cfgChar.writeValue(packConfig(cfg));
     } catch (e) { console.warn('wpm push failed', e); }
 }
 
 $('wpm').addEventListener('change', pushWpm);
-$('set').addEventListener('change', pickNext);
+$('set').addEventListener('change', () => { if (mode) pickNext(); });
 $('play').addEventListener('click', playTarget);
 $('skip').addEventListener('click', pickNext);
 $('sidetone').addEventListener('change', () => {

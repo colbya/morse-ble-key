@@ -126,10 +126,14 @@ If port 8000 is taken: `python -m http.server 8080` (or any other free port). On
 
 ### Pages
 
-- **[Receiver](web/receiver.html)** — connects to the key, draws a live waveform of key state, shows decoded characters in a transcript pane, optional Web Audio sidetone gated by key state.
-- **[Trainer](web/trainer.html)** — drill mode for learning letters. The page picks a random target from a configurable set (dits-and-dahs only → all letters + numbers), plays the audio at the chosen WPM, then waits for you to key it on the device. Green = correct, red = wrong with a "you sent: X" hint. Score, accuracy %, and streak are tracked.
+- **[Receiver](web/receiver.html)** — connects to the key, draws a live waveform of key state, shows decoded characters in a transcript pane, optional Web Audio sidetone gated by key state. Also supports keyboard mode (see below).
+- **[Trainer](web/trainer.html)** — drill mode for learning letters. The page picks a random target from a configurable set (dits-and-dahs only → all letters + numbers), plays the audio at the chosen WPM, then waits for you to key it. Green = correct, red = wrong with a "you sent: X" hint. Score, accuracy %, and streak are tracked. Works with or without a device.
 - **[Config](web/config.html)** — read/write the device's settings (debounce, WPM, normalization, auto-WPM). Changes apply live and persist to NVS flash.
 - **[Scanner](web/scanner.html)** — generic Web Bluetooth explorer. Connects to any BLE device, walks its services and characteristics, lets you read or subscribe per-characteristic. Useful for debugging.
+
+### Keyboard mode (no device required)
+
+The Trainer and Receiver each have a **"Use Space (no device)"** button. Click it instead of *Connect device* and the page treats your spacebar as a Morse straight key — hold to make a dit/dah, release for the gap. Decoding runs locally in JavaScript using the same timing rules as the firmware ([web/js/decoder.js](web/js/decoder.js) is a port of [ble_morse_key/src/MorseDecoder.cpp](ble_morse_key/src/MorseDecoder.cpp)). This is the easiest way to try the tools end-to-end before (or instead of) building any hardware.
 
 ---
 

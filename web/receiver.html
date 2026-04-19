@@ -5,6 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Morse Receiver</title>
 <link rel="stylesheet" href="css/style.css">
+<style>
+.kbd-pill {
+    display: inline-block;
+    padding: 0.1rem 0.45rem;
+    border: 1px solid var(--border);
+    border-radius: 0.3rem;
+    font-family: ui-monospace, monospace;
+    font-size: 0.85rem;
+    color: var(--fg);
+    background: var(--panel-2);
+}
+</style>
 </head>
 <body>
 <h1>Morse Receiver</h1>
@@ -18,10 +30,15 @@
 
 <div class="panel">
     <div class="row">
-        <button id="connect">Connect</button>
+        <button id="connect">Connect device</button>
+        <button id="keyboard" class="secondary">Use <span class="kbd-pill">Space</span> (no device)</button>
         <button id="disconnect" class="secondary" disabled>Disconnect</button>
         <span id="status" class="status">disconnected</span>
         <span class="grow"></span>
+        <label class="row" style="margin:0;gap:0.4rem;align-items:center;">
+            WPM
+            <input type="number" id="wpm" value="15" min="5" max="40" style="width:70px">
+        </label>
         <label class="row" style="margin:0;gap:0.4rem;align-items:center;">
             <input type="checkbox" id="sidetone"> Sidetone
         </label>
@@ -48,8 +65,8 @@
     <h2>Stats</h2>
     <div class="stat-grid">
         <div class="stat"><div class="lbl">Key state</div><div class="val" id="keyState">—</div></div>
-        <div class="stat"><div class="lbl">Current WPM</div><div class="val" id="wpm">—</div></div>
-        <div class="stat"><div class="lbl">Uptime</div><div class="val" id="uptime">—</div></div>
+        <div class="stat"><div class="lbl">Current WPM</div><div class="val" id="curWpm">—</div></div>
+        <div class="stat"><div class="lbl">Source</div><div class="val" id="source">—</div></div>
         <div class="stat"><div class="lbl">Events</div><div class="val" id="events">0</div></div>
     </div>
 </div>
@@ -61,42 +78,36 @@ import {
     parseKeyEvent, parseStatus,
 } from './js/ble.js';
 import { Waveform } from './js/waveform.js';
+import { MorseAudio } from './js/audio.js';
+import { Decoder } from './js/decoder.js';
+import { KeyboardKey } from './js/keyboard-key.js';
 
 const $ = (id) => document.getElementById(id);
 const wave = new Waveform($('wave'));
+const audio = new MorseAudio({ pitch: parseInt($('pitch').value, 10) });
+
+let mode = null;
 let conn = null;
+let kbd = null;
+let decoder = null;
 let eventCount = 0;
-let audioCtx = null;
-let osc = null;
-let gain = null;
 
 function setStatus(text, cls='') {
-    const el = $('status');
-    el.textContent = text;
-    el.className = 'status ' + cls;
-}
-
-function ensureAudio() {
-    if (audioCtx) return;
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    osc = audioCtx.createOscillator();
-    gain = audioCtx.createGain();
-    gain.gain.value = 0;
-    osc.frequency.value = parseInt($('pitch').value, 10);
-    osc.connect(gain).connect(audioCtx.destination);
-    osc.start();
+    $('status').textContent = text;
+    $('status').className = 'status ' + cls;
 }
 
 function setSidetone(on) {
-    if (!$('sidetone').checked || !audioCtx) return;
-    gain.gain.setTargetAtTime(on ? 0.15 : 0, audioCtx.currentTime, 0.005);
+    if (!$('sidetone').checked) return;
+    audio.sidetone(on);
 }
 
 $('sidetone').addEventListener('change', () => {
-    if ($('sidetone').checked) ensureAudio();
+    if ($('sidetone').checked) audio.ensure();
+    else audio.sidetone(false);
 });
 $('pitch').addEventListener('input', () => {
-    if (osc) osc.frequency.value = parseInt($('pitch').value, 10);
+    audio.setPitch(parseInt($('pitch').value, 10));
 });
 
 $('clear').addEventListener('click', () => {
@@ -106,47 +117,110 @@ $('clear').addEventListener('click', () => {
     $('events').textContent = '0';
 });
 
+function activateUI() {
+    $('connect').disabled = true;
+    $('keyboard').disabled = true;
+    $('disconnect').disabled = false;
+}
+function deactivateUI() {
+    $('connect').disabled = false;
+    $('keyboard').disabled = false;
+    $('disconnect').disabled = true;
+    $('keyState').textContent = '—';
+    $('curWpm').textContent = '—';
+    $('source').textContent = '—';
+}
+
+async function teardown() {
+    if (conn?.device?.gatt?.connected) {
+        try { conn.device.gatt.disconnect(); } catch (_) {}
+    }
+    conn = null;
+    if (kbd) { kbd.disable(); kbd = null; }
+    if (decoder) { decoder.stop(); decoder = null; }
+    audio.sidetone(false);
+    mode = null;
+}
+
+function appendDecoded(text) {
+    $('transcript').textContent += text;
+    const t = $('transcript');
+    t.scrollTop = t.scrollHeight;
+}
+
+function onKeyEventCommon(ev) {
+    wave.pushEvent(ev);
+    eventCount++;
+    $('events').textContent = String(eventCount);
+    $('keyState').textContent = ev.type ? 'down' : 'up';
+    setSidetone(ev.type === 1);
+}
+
 $('connect').addEventListener('click', async () => {
+    audio.ensure();
     try {
         setStatus('connecting…', 'warn');
         conn = await connectMorseKey({
             onDisconnect: () => {
                 setStatus('disconnected', 'err');
-                $('connect').disabled = false;
-                $('disconnect').disabled = true;
+                deactivateUI();
+                teardown();
             },
         });
+        mode = 'device';
         setStatus('connected: ' + conn.device.name, 'ok');
-        $('connect').disabled = true;
-        $('disconnect').disabled = false;
+        activateUI();
+        $('source').textContent = 'device';
 
         await subscribe(conn.characteristics[CHAR_KEY_EVENT], (dv) => {
-            const ev = parseKeyEvent(dv);
-            wave.pushEvent(ev);
-            eventCount++;
-            $('events').textContent = String(eventCount);
-            $('keyState').textContent = ev.type ? 'down' : 'up';
-            setSidetone(ev.type === 1);
+            onKeyEventCommon(parseKeyEvent(dv));
         });
         await subscribe(conn.characteristics[CHAR_CHAR], (dv) => {
-            const dec = new TextDecoder('utf-8').decode(dv.buffer);
-            $('transcript').textContent += dec;
-            const t = $('transcript');
-            t.scrollTop = t.scrollHeight;
+            appendDecoded(new TextDecoder('utf-8').decode(dv.buffer));
         });
         await subscribe(conn.characteristics[CHAR_STATUS], (dv) => {
             const s = parseStatus(dv);
-            $('wpm').textContent = String(s.current_wpm);
-            $('uptime').textContent = `${s.uptime_s}s`;
+            $('curWpm').textContent = String(s.current_wpm);
         });
     } catch (e) {
         console.error(e);
         setStatus('error: ' + e.message, 'err');
+        teardown();
     }
 });
 
-$('disconnect').addEventListener('click', () => {
-    if (conn?.device?.gatt?.connected) conn.device.gatt.disconnect();
+$('keyboard').addEventListener('click', () => {
+    audio.ensure();
+    mode = 'keyboard';
+    decoder = new Decoder({ wpm: parseInt($('wpm').value, 10) || 15 });
+    decoder.onChar((c) => appendDecoded(c));
+    decoder.start();
+
+    kbd = new KeyboardKey({ key: ' ' });
+    kbd.onKey((ev) => {
+        decoder.onKeyEvent(ev);
+        onKeyEventCommon(ev);
+    });
+    kbd.enable();
+
+    setStatus('keyboard mode (Space)', 'ok');
+    activateUI();
+    $('source').textContent = 'keyboard';
+    $('curWpm').textContent = String(parseInt($('wpm').value, 10) || 15);
+});
+
+$('disconnect').addEventListener('click', async () => {
+    await teardown();
+    deactivateUI();
+    setStatus('disconnected', 'err');
+});
+
+$('wpm').addEventListener('change', () => {
+    if (mode === 'keyboard' && decoder) {
+        const w = parseInt($('wpm').value, 10) || 15;
+        decoder.setWpm(w);
+        $('curWpm').textContent = String(w);
+    }
 });
 </script>
 </body>

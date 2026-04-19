@@ -19,7 +19,7 @@ Build footprint with the Playback module: 12.2% RAM, 46.4% flash on `esp32doit-d
 
 ## Decisions locked in (don't relitigate without asking)
 
-- **Board:** Classic ESP32 (WROOM, BLE 4.2). User has DOIT DevKit V1.
+- **Board:** Classic ESP32 (WROOM, BLE 4.2). User has the generic ESP-WROOM-32 / ESP-32S dev board sold as Amazon ASIN B08D5ZD528 (3-pack). Pin layout matches the `esp32doit-devkit-v1` PlatformIO profile already in `platformio.ini` — don't change it without checking.
 - **Pin:** Straight key on GPIO 4 to GND, internal pull-up. Reasoning in README under "Hardware setup".
 - **Debounce:** software only, on the ESP32 (not in the browser). Default 5 ms stable window, configurable 0–50.
 - **No WiFi.** BLE-only firmware to save RAM and avoid radio contention.

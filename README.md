@@ -20,11 +20,22 @@ Web Bluetooth is **Chromium-only**: Chrome, Edge, Opera, Brave on Windows / macO
 
 | Item | Notes |
 |---|---|
-| ESP32 dev board (DOIT DevKit V1 or any WROOM-32) | USB-powered for v1. 30- or 38-pin layout both fine. |
+| ESP32 dev board (DOIT DevKit V1 or any WROOM-32) | USB-powered for v1. 30- or 38-pin layout both fine. See "Tested board" below for the exact unit used in this build. |
 | Straight key | Any SPST momentary contact. Bencher, Vibroplex straight, or a $5 telegraph practice key. |
 | 2 jumper wires | Female-to-bare or solder direct to the key's binding posts. |
 | (Optional) 0.1 µF ceramic cap | Hardware debounce assist across key terminals. Not required — software debounce is sufficient. |
 | USB cable | Match your dev board (micro-USB on most WROOM boards). |
+
+### Tested board
+
+This project was developed and verified against the generic **ESP-WROOM-32 / ESP-32S dev board**, sold on Amazon as a 3-pack ([ASIN B08D5ZD528](https://www.amazon.com/ESP-WROOM-32-Development-Microcontroller-Integrated-Compatible/dp/B08D5ZD528)). Any board built around the ESP-WROOM-32 module will work the same — they all expose the same pinout to GPIO 4, share the BLE 4.2 radio, and accept the `esp32doit-devkit-v1` PlatformIO board profile already in [platformio.ini](ble_morse_key/platformio.ini).
+
+Notes specific to this board family:
+
+- **USB connector is micro-USB** (some newer ESP32 boards use USB-C; check before buying a cable).
+- **USB-to-serial bridge** is typically a CP2102 or CH340. Both work out of the box on Windows 11. If `pio device monitor` can't find the port on Linux, you may need the `cp210x` or `ch341` kernel module.
+- **Reset on serial open:** the bridge toggles DTR/RTS when a serial port is opened, which resets the chip. Harmless when you're just reading logs, but if you're scripting commands over serial while a BLE client is connected, set `dtr = False` and `rts = False` *before* opening the port (see "Testing the decoder without keying" below).
+- **Flash mode usually auto-engages** — you shouldn't need to hold the BOOT button. If `pio run -t upload` ever stalls at "Connecting...", hold BOOT, tap EN, release BOOT.
 
 ### Wiring
 

@@ -1,0 +1,15 @@
+# PlatformIO
+ble_morse_key/.pio/
+ble_morse_key/.vscode/.browse.c_cpp.db*
+ble_morse_key/.vscode/c_cpp_properties.json
+ble_morse_key/.vscode/launch.json
+ble_morse_key/.vscode/ipch/
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Plan scratch
+*.local

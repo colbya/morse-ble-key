@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morse Key — Config</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<h1>Morse Key — Config</h1>
+<nav>
+    <a href="index.html">Home</a>
+    <a href="receiver.html">Receiver</a>
+    <a href="config.html">Config</a>
+    <a href="scanner.html">BLE Scanner</a>
+</nav>
+
+<div class="panel">
+    <div class="row">
+        <button id="connect">Connect</button>
+        <button id="reload" class="secondary" disabled>Reload</button>
+        <span id="status" class="status">disconnected</span>
+    </div>
+</div>
+
+<div class="panel">
+    <h2>Device settings</h2>
+
+    <label>Debounce (<span id="debounceVal">5</span> ms)</label>
+    <input type="range" id="debounce" min="0" max="50" value="5">
+
+    <label>Target WPM (<span id="wpmVal">15</span>)</label>
+    <input type="range" id="wpm" min="5" max="40" value="15">
+
+    <label>
+        <input type="checkbox" id="autoWpm"> Auto-WPM (track operator's dit length)
+    </label>
+
+    <label>
+        <input type="checkbox" id="normalize"> Normalize timings (snap to ideal ratios)
+    </label>
+
+    <label>Key type</label>
+    <select id="keyType">
+        <option value="0">Straight key</option>
+        <option value="1" disabled>Paddle (not yet implemented)</option>
+    </select>
+
+    <div class="row" style="margin-top:1rem;">
+        <button id="apply" disabled>Apply</button>
+        <span id="applyStatus" class="status"></span>
+    </div>
+</div>
+
+<script type="module">
+import {
+    connectMorseKey, CHAR_CONFIG, parseConfig, packConfig,
+} from './js/ble.js';
+
+const $ = (id) => document.getElementById(id);
+let conn = null;
+
+function setStatus(text, cls='') {
+    $('status').textContent = text;
+    $('status').className = 'status ' + cls;
+}
+
+function setForm(cfg) {
+    $('debounce').value = cfg.debounce_ms;
+    $('debounceVal').textContent = cfg.debounce_ms;
+    $('wpm').value = cfg.target_wpm;
+    $('wpmVal').textContent = cfg.target_wpm;
+    $('autoWpm').checked = !!cfg.auto_wpm;
+    $('normalize').checked = !!cfg.normalize;
+    $('keyType').value = String(cfg.key_type);
+}
+function readForm() {
+    return {
+        debounce_ms: parseInt($('debounce').value, 10),
+        key_type:    parseInt($('keyType').value, 10),
+        normalize:   $('normalize').checked ? 1 : 0,
+        target_wpm:  parseInt($('wpm').value, 10),
+        auto_wpm:    $('autoWpm').checked ? 1 : 0,
+    };
+}
+
+$('debounce').addEventListener('input', () => $('debounceVal').textContent = $('debounce').value);
+$('wpm').addEventListener('input', () => $('wpmVal').textContent = $('wpm').value);
+
+$('connect').addEventListener('click', async () => {
+    try {
+        setStatus('connecting…', 'warn');
+        conn = await connectMorseKey({
+            onDisconnect: () => {
+                setStatus('disconnected', 'err');
+                $('connect').disabled = false;
+                $('reload').disabled = true;
+                $('apply').disabled = true;
+            },
+        });
+        setStatus('connected: ' + conn.device.name, 'ok');
+        $('connect').disabled = true;
+        $('reload').disabled = false;
+        $('apply').disabled = false;
+        await loadConfig();
+    } catch (e) {
+        console.error(e);
+        setStatus('error: ' + e.message, 'err');
+    }
+});
+
+async function loadConfig() {
+    const dv = await conn.characteristics[CHAR_CONFIG].readValue();
+    setForm(parseConfig(dv));
+}
+$('reload').addEventListener('click', loadConfig);
+
+$('apply').addEventListener('click', async () => {
+    const cfg = readForm();
+    try {
+        await conn.characteristics[CHAR_CONFIG].writeValue(packConfig(cfg));
+        $('applyStatus').textContent = 'applied';
+        $('applyStatus').className = 'status ok';
+        await loadConfig();
+        setTimeout(() => $('applyStatus').textContent = '', 1500);
+    } catch (e) {
+        $('applyStatus').textContent = 'error';
+        $('applyStatus').className = 'status err';
+        console.error(e);
+    }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morse Receiver</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<h1>Morse Receiver</h1>
+<nav>
+    <a href="index.html">Home</a>
+    <a href="receiver.html">Receiver</a>
+    <a href="config.html">Config</a>
+    <a href="scanner.html">BLE Scanner</a>
+</nav>
+
+<div class="panel">
+    <div class="row">
+        <button id="connect">Connect</button>
+        <button id="disconnect" class="secondary" disabled>Disconnect</button>
+        <span id="status" class="status">disconnected</span>
+        <span class="grow"></span>
+        <label class="row" style="margin:0;gap:0.4rem;align-items:center;">
+            <input type="checkbox" id="sidetone"> Sidetone
+        </label>
+        <label class="row" style="margin:0;gap:0.4rem;align-items:center;">
+            Pitch <input type="range" id="pitch" min="300" max="1200" value="650" style="width:100px;">
+        </label>
+    </div>
+</div>
+
+<div class="panel">
+    <h2>Live keying</h2>
+    <canvas class="waveform" id="wave"></canvas>
+</div>
+
+<div class="panel">
+    <h2>Decoded</h2>
+    <pre class="transcript" id="transcript"></pre>
+    <div class="row" style="margin-top:0.5rem;">
+        <button class="secondary" id="clear">Clear</button>
+    </div>
+</div>
+
+<div class="panel">
+    <h2>Stats</h2>
+    <div class="stat-grid">
+        <div class="stat"><div class="lbl">Key state</div><div class="val" id="keyState">—</div></div>
+        <div class="stat"><div class="lbl">Current WPM</div><div class="val" id="wpm">—</div></div>
+        <div class="stat"><div class="lbl">Uptime</div><div class="val" id="uptime">—</div></div>
+        <div class="stat"><div class="lbl">Events</div><div class="val" id="events">0</div></div>
+    </div>
+</div>
+
+<script type="module">
+import {
+    connectMorseKey, subscribe,
+    CHAR_KEY_EVENT, CHAR_CHAR, CHAR_STATUS,
+    parseKeyEvent, parseStatus,
+} from './js/ble.js';
+import { Waveform } from './js/waveform.js';
+
+const $ = (id) => document.getElementById(id);
+const wave = new Waveform($('wave'));
+let conn = null;
+let eventCount = 0;
+let audioCtx = null;
+let osc = null;
+let gain = null;
+
+function setStatus(text, cls='') {
+    const el = $('status');
+    el.textContent = text;
+    el.className = 'status ' + cls;
+}
+
+function ensureAudio() {
+    if (audioCtx) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    osc = audioCtx.createOscillator();
+    gain = audioCtx.createGain();
+    gain.gain.value = 0;
+    osc.frequency.value = parseInt($('pitch').value, 10);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start();
+}
+
+function setSidetone(on) {
+    if (!$('sidetone').checked || !audioCtx) return;
+    gain.gain.setTargetAtTime(on ? 0.15 : 0, audioCtx.currentTime, 0.005);
+}
+
+$('sidetone').addEventListener('change', () => {
+    if ($('sidetone').checked) ensureAudio();
+});
+$('pitch').addEventListener('input', () => {
+    if (osc) osc.frequency.value = parseInt($('pitch').value, 10);
+});
+
+$('clear').addEventListener('click', () => {
+    $('transcript').textContent = '';
+    wave.clear();
+    eventCount = 0;
+    $('events').textContent = '0';
+});
+
+$('connect').addEventListener('click', async () => {
+    try {
+        setStatus('connecting…', 'warn');
+        conn = await connectMorseKey({
+            onDisconnect: () => {
+                setStatus('disconnected', 'err');
+                $('connect').disabled = false;
+                $('disconnect').disabled = true;
+            },
+        });
+        setStatus('connected: ' + conn.device.name, 'ok');
+        $('connect').disabled = true;
+        $('disconnect').disabled = false;
+
+        await subscribe(conn.characteristics[CHAR_KEY_EVENT], (dv) => {
+            const ev = parseKeyEvent(dv);
+            wave.pushEvent(ev);
+            eventCount++;
+            $('events').textContent = String(eventCount);
+            $('keyState').textContent = ev.type ? 'down' : 'up';
+            setSidetone(ev.type === 1);
+        });
+        await subscribe(conn.characteristics[CHAR_CHAR], (dv) => {
+            const dec = new TextDecoder('utf-8').decode(dv.buffer);
+            $('transcript').textContent += dec;
+            const t = $('transcript');
+            t.scrollTop = t.scrollHeight;
+        });
+        await subscribe(conn.characteristics[CHAR_STATUS], (dv) => {
+            const s = parseStatus(dv);
+            $('wpm').textContent = String(s.current_wpm);
+            $('uptime').textContent = `${s.uptime_s}s`;
+        });
+    } catch (e) {
+        console.error(e);
+        setStatus('error: ' + e.message, 'err');
+    }
+});
+
+$('disconnect').addEventListener('click', () => {
+    if (conn?.device?.gatt?.connected) conn.device.gatt.disconnect();
+});
+</script>
+</body>
+</html>

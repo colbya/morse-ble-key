@@ -1,0 +1,30 @@
+“I'm working on a little web-based Morse code trainer, and I have a few questions. One is, what browsers support a Bluetooth connections through the browser?”
+00:15
+“The next question is, what would the components look like for building a Bluetooth key with a straight key and ESP32 device that I wanted to connect to this app via Bluetooth?”
+00:14
+“What sort of software do you recommend on the ESP32? Is there just a custom script, or what would be a good match there?”
+00:12
+“Do I need to consider de-bouncing or de-noising the signal at all?”
+00:04
+“Hey, does it make sense to do that right there in the ESP32 as opposed to doing it in the web client?”
+00:06
+“If I wanted this ESP32 sketch to be able to support more advanced keying, like a paddle or other Morse keys, what sort of considerations should I take?”
+00:13
+“Does it make sense to normalize even for a straight key dits and dahs?”
+00:04
+“But for normalizing, does that help accrue bad habits and not have the personality of individual key? Is that a concern?”
+00:08
+“What sort of input mechanisms would you recommend for configuration on the ESP32 for things like the key type, normalization, debounce smoothing parameters, etc.?”
+00:14
+“Is it correct to assume that most ESP32 devices only support one of Wi-Fi or BLE?”
+00:08
+“Tell me a little bit more about the BLE side of things. How does it expose itself such that the web Bluetooth is, you mentioned characteristics. Does it define itself as a type of device or anything like that, or does it, even with the BLE, what does the connection process look like?”
+00:17
+“What are some examples of some BLE devices that work with Web Bluetooth?”
+00:07
+“Are there any sample pages that you can recommend, or maybe we can build one, for exploring Web Bluetooth, looking for open devices, and then iterating and/or listing their characteristics and event updates?”
+00:16
+“What's the modern way to get started with ESP32 and Arduino Studio? Is there a VS Code plugin for that workflow?”
+00:09
+“What company is behind that PlatformIO?”
+00:02

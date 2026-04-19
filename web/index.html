@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morse Key — Web Bluetooth</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<h1>Morse Key — Web Bluetooth</h1>
+<nav>
+    <a href="receiver.html">Receiver</a>
+    <a href="config.html">Config</a>
+    <a href="scanner.html">BLE Scanner</a>
+</nav>
+
+<div class="panel">
+    <p>This is the host page for the ESP32 Morse key project. Three tools live here:</p>
+    <ul>
+        <li><a href="receiver.html"><strong>Receiver</strong></a> — connect to your key, watch the live waveform, read decoded characters.</li>
+        <li><a href="config.html"><strong>Config</strong></a> — read and write debounce, WPM, normalization settings on the device.</li>
+        <li><a href="scanner.html"><strong>Scanner</strong></a> — generic Web Bluetooth explorer. Browse any BLE device's services and characteristics; useful for poking at sensors and debugging.</li>
+    </ul>
+</div>
+
+<div class="panel banner">
+    <strong>Browser support:</strong> Web Bluetooth works in Chromium-based browsers
+    (Chrome, Edge, Opera, Brave) on Windows, macOS, Linux, and Android. Safari and Firefox
+    do not support it. Pages must be served from <code>localhost</code> or
+    <code>https://</code> — a local file:// URL won't work.
+</div>
+
+<div class="panel">
+    <h2>Quick start</h2>
+    <ol>
+        <li>Flash the ESP32 firmware in <code>ble_morse_key/</code> with PlatformIO.</li>
+        <li>Wire a key between GPIO 4 and GND.</li>
+        <li>From this folder, run <code>python -m http.server 8000</code>.</li>
+        <li>Open <code>http://localhost:8000/receiver.html</code> in Chrome and click Connect.</li>
+    </ol>
+</div>
+</body>
+</html>

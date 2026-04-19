@@ -14,7 +14,7 @@ Build footprint with the Playback module: 12.2% RAM, 46.4% flash on `esp32doit-d
 
 ## How to verify a change still works
 
-- **Firmware build:** `cd ble_morse_key && /c/Users/colby/.platformio/penv/Scripts/pio.exe run` — full path because `pio` isn't on PATH on this machine.
+- **Firmware build:** `cd ble_morse_key && pio run`. If `pio` isn't on PATH, the PlatformIO IDE installs it at `~/.platformio/penv/Scripts/pio` (Windows: `pio.exe`).
 - **Web syntax sanity:** the JS is vanilla ES modules; no test runner. To smoke-test, `cd web && python -m http.server 8000` and open `http://localhost:8000` in Chrome — the user runs this themselves; you cannot reach a browser from the harness.
 
 ## Decisions locked in (don't relitigate without asking)
@@ -50,7 +50,7 @@ Build footprint with the Playback module: 12.2% RAM, 46.4% flash on `esp32doit-d
 
 - **Synthetic Morse playback.** [Playback.{h,cpp}](ble_morse_key/src/Playback.h) holds a step state machine driven by a serial `send <text>` command. It encodes text to Morse at the configured `target_wpm` and feeds press/release events through `KeyInput::injectEvent` (which bypasses GPIO polling — see `beginExternalDriving`/`endExternalDriving`). Useful for verifying the decoder without a clean fist. Type `stop` to abort.
 - **Driving serial without resetting the ESP32.** The DOIT DevKit V1's USB-serial bridge toggles DTR/RTS on port open by default, which resets the chip and drops any active BLE connection. When scripting with pyserial, set `dtr = False` and `rts = False` *before* `open()`. Concrete one-shot snippet is in [README.md](README.md) under "Testing the decoder without keying".
-- **PlatformIO bundles its own Python.** `~/.platformio/penv/Scripts/python.exe` already has pyserial installed. The system Python on this machine (msys2's `/usr/bin/python`) does not.
+- **PlatformIO bundles its own Python.** `~/.platformio/penv/Scripts/python.exe` already has pyserial installed. A separate system Python may not.
 
 ## How to resume
 
@@ -58,7 +58,6 @@ Build footprint with the Playback module: 12.2% RAM, 46.4% flash on `esp32doit-d
 2. Read [docs/ble_protocol.md](docs/ble_protocol.md) — load-bearing contract between the two halves.
 3. Skim [ble_morse_key/src/main.cpp](ble_morse_key/src/main.cpp) to see how modules wire together (~40 lines).
 4. `git log --oneline` for recent context.
-5. Original design conversation (ChatGPT voice transcript, questions + answers) is in [ble_morse_key_chat.pdf](ble_morse_key_chat.pdf) if you need broader rationale on a design choice.
 
 ## User profile (relevant for tone, not technical depth)
 

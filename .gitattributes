@@ -1,0 +1,15 @@
+# Default: auto-detect text vs binary, normalize to LF in the repo.
+* text=auto eol=lf
+
+# Explicit binary types so git never tries to normalize them.
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.pdf    binary
+*.ico    binary
+*.bin    binary
+*.elf    binary
+
+# Force LF on shell scripts even on Windows checkouts.
+*.sh     text eol=lf

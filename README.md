@@ -286,8 +286,6 @@ These are deliberate omissions, listed so you know what's missing:
 
 ---
 
-## Project history
+## License
 
-The original design discussion (ChatGPT voice conversation about Web Bluetooth, ESP32, debouncing, paddle support, etc.) is preserved in [ble_key_chat.txt](ble_key_chat.txt) (questions only) and [ble_morse_key_chat.pdf](ble_morse_key_chat.pdf) (questions + answers).
-
-The implementation plan that turned that conversation into the current codebase lives in `~/.claude/plans/` on the original author's machine (Claude Code).
+MIT — see [LICENSE](LICENSE).

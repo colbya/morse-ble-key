@@ -17,9 +17,12 @@ export class MorseAudio {
         this.ctx = new (window.AudioContext || window.webkitAudioContext)();
         this.osc = this.ctx.createOscillator();
         this.gain = this.ctx.createGain();
+        this.sidetoneGain = this.ctx.createGain();
         this.gain.gain.value = 0;
+        this.sidetoneGain.gain.value = 0;
         this.osc.frequency.value = this.pitch;
         this.osc.connect(this.gain).connect(this.ctx.destination);
+        this.osc.connect(this.sidetoneGain).connect(this.ctx.destination);
         this.osc.start();
     }
 
@@ -29,6 +32,12 @@ export class MorseAudio {
     }
 
     setVolume(v) { this.volume = v; }
+
+    sidetone(on) {
+        if (!this.sidetoneGain) return;
+        const target = on ? this.volume : 0;
+        this.sidetoneGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.005);
+    }
 
     play(text, wpm) {
         this.ensure();

@@ -99,12 +99,12 @@ void MorseDecoder::poll(uint32_t now_ms) {
     uint32_t since = now_ms - last_release_ms_;
     uint32_t u = unitMs();
 
-    if (letter_pending_ && since >= (2 * u)) {
+    if (letter_pending_ && since >= (3 * u)) {
         flushLetter();
         emitSymbol(MorseSymbol::CharGap);
         letter_pending_ = false;
     }
-    if (word_pending_ && since >= (5 * u)) {
+    if (word_pending_ && since >= (7 * u)) {
         emitSymbol(MorseSymbol::WordGap);
         if (char_listener_) char_listener_(' ');
         word_pending_ = false;

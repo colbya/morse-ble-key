@@ -81,6 +81,9 @@
             <input type="checkbox" id="autoPlay" checked> Audio
         </label>
         <label class="row" style="margin:0;gap:0.4rem;align-items:center;">
+            <input type="checkbox" id="sidetone" checked> Sidetone
+        </label>
+        <label class="row" style="margin:0;gap:0.4rem;align-items:center;">
             <input type="checkbox" id="autoAdvance" checked> Auto-advance
         </label>
     </div>
@@ -121,8 +124,8 @@
 
 <script type="module">
 import {
-    connectMorseKey, CHAR_CHAR, CHAR_CONFIG,
-    parseConfig, packConfig,
+    connectMorseKey, CHAR_CHAR, CHAR_CONFIG, CHAR_KEY_EVENT,
+    parseConfig, packConfig, parseKeyEvent,
 } from './js/ble.js';
 import { ENCODE } from './js/morse.js';
 import { MorseAudio } from './js/audio.js';
@@ -221,6 +224,14 @@ $('connect').addEventListener('click', async () => {
             }
         });
 
+        const keyCh = conn.characteristics[CHAR_KEY_EVENT];
+        await keyCh.startNotifications();
+        keyCh.addEventListener('characteristicvaluechanged', (ev) => {
+            if (!$('sidetone').checked) return;
+            const k = parseKeyEvent(ev.target.value);
+            audio.sidetone(k.type === 1);
+        });
+
         await pushWpm();
         pickNext();
     } catch (e) {
@@ -248,6 +259,9 @@ $('wpm').addEventListener('change', pushWpm);
 $('set').addEventListener('change', pickNext);
 $('play').addEventListener('click', playTarget);
 $('skip').addEventListener('click', pickNext);
+$('sidetone').addEventListener('change', () => {
+    if (!$('sidetone').checked) audio.sidetone(false);
+});
 $('reset').addEventListener('click', () => {
     correct = 0; wrong = 0; streak = 0;
     updateScoreDisplay();

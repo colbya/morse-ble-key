@@ -17,6 +17,8 @@ private:
     void cmdSet(char* args);
     void cmdSave();
     void cmdReset();
+    void cmdSend(char* args);
+    void cmdStop();
     void cmdHelp();
 };
 

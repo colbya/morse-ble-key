@@ -12,6 +12,8 @@ void KeyInput::begin(uint8_t pin) {
 }
 
 void KeyInput::poll() {
+    if (external_) return;
+
     bool raw_pressed = (digitalRead(pin_) == LOW);
     uint32_t now = millis();
 
@@ -30,4 +32,21 @@ void KeyInput::poll() {
     if (listener_) {
         listener_({debounced_pressed_ ? KeyEventType::Pressed : KeyEventType::Released, now});
     }
+}
+
+void KeyInput::beginExternalDriving() {
+    external_ = true;
+}
+
+void KeyInput::endExternalDriving() {
+    external_ = false;
+    bool raw = (digitalRead(pin_) == LOW);
+    debounced_pressed_ = raw;
+    candidate_pressed_ = raw;
+    candidate_since_ms_ = millis();
+}
+
+void KeyInput::injectEvent(KeyEventType t) {
+    debounced_pressed_ = (t == KeyEventType::Pressed);
+    if (listener_) listener_({t, millis()});
 }

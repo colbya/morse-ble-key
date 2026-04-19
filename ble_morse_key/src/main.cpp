@@ -5,6 +5,7 @@
 #include "MorseDecoder.h"
 #include "BleService.h"
 #include "SerialConsole.h"
+#include "Playback.h"
 
 void setup() {
     Serial.begin(115200);
@@ -35,6 +36,7 @@ void setup() {
 void loop() {
     uint32_t now = millis();
     gKeyInput.poll();
+    gPlayback.poll(now);
     gDecoder.poll(now);
     gBle.poll(now);
     gConsole.poll();

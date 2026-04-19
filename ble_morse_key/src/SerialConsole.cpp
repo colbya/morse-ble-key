@@ -1,5 +1,6 @@
 #include "SerialConsole.h"
 #include "Config.h"
+#include "Playback.h"
 
 #include <string.h>
 #include <stdlib.h>
@@ -44,6 +45,10 @@ void SerialConsole::handleLine(char* line) {
         cmdSave();
     } else if (strcasecmp(line, "reset") == 0) {
         cmdReset();
+    } else if (strcasecmp(line, "send") == 0) {
+        cmdSend(sp ? sp : (char*)"");
+    } else if (strcasecmp(line, "stop") == 0) {
+        cmdStop();
     } else if (strcasecmp(line, "help") == 0 || strcmp(line, "?") == 0) {
         cmdHelp();
     } else {
@@ -90,7 +95,19 @@ void SerialConsole::cmdReset() {
     Serial.println("defaults restored");
 }
 
+void SerialConsole::cmdSend(char* args) {
+    if (*args == '\0') { Serial.println("usage: send <text>"); return; }
+    if (!gPlayback.send(args)) {
+        Serial.println("playback failed (empty after filtering, or buffer full)");
+    }
+}
+
+void SerialConsole::cmdStop() {
+    gPlayback.stop();
+}
+
 void SerialConsole::cmdHelp() {
-    Serial.println("commands: get | set <key> <value> | save | reset | help");
+    Serial.println("commands: get | set <key> <value> | save | reset | send <text> | stop | help");
     Serial.println("keys: debounce_ms (0-50), key_type (0-1), normalize (0-1), target_wpm (5-40), auto_wpm (0-1)");
+    Serial.println("send: synthesize Morse for <text> at current target_wpm (e.g. 'send CQ DE TEST')");
 }

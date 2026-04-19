@@ -195,7 +195,39 @@ Configurable three ways — all three update the same NVS-backed store:
 | `set <key> <value>` | update one field; rejected if out of range |
 | `save` | persist current values to NVS (writes happen automatically on `set`, this is for completeness) |
 | `reset` | restore defaults |
+| `send <text>` | synthesize Morse for `<text>` at the current `target_wpm` — feeds clean events through the same pipeline (decoder + BLE notify) as if you'd keyed perfectly. Useful for testing without a key. |
+| `stop` | abort an in-progress `send` |
 | `help` / `?` | print command list |
+
+### Testing the decoder without keying
+
+If your fist isn't steady enough yet — or you don't have a key wired up at all — the firmware can synthesize its own input. Open the serial monitor and type:
+
+```
+send CQ DE TEST
+send HELLO WORLD
+send SOS
+```
+
+The firmware encodes the text to Morse at the current `target_wpm`, then drives synthetic press/release events through `KeyInput::injectEvent`. Everything downstream — debounce-stage skip, decoder, BLE notifies, web Receiver waveform + transcript — behaves exactly as if you'd keyed it cleanly. Type `stop` to interrupt.
+
+This is also handy for driving the test programmatically. Example one-shot from a separate terminal (uses PlatformIO's bundled Python so pyserial is already installed):
+
+```bash
+"$HOME/.platformio/penv/Scripts/python.exe" - <<'PY'
+import serial, time
+s = serial.Serial()
+s.port = 'COM3'; s.baudrate = 115200; s.timeout = 0.3
+s.dtr = False; s.rts = False   # IMPORTANT: prevents the ESP32 reset on port open
+s.open()
+time.sleep(0.2); s.reset_input_buffer()
+s.write(b'send HELLO WORLD\n')
+time.sleep(8)
+s.close()
+PY
+```
+
+The `dtr = False` / `rts = False` lines are **load-bearing** — without them, opening COM3 toggles the reset line and your BLE-connected web client will drop. Set them before `open()`.
 
 ---
 

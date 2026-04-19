@@ -35,9 +35,12 @@
     <ol>
         <li>Flash the ESP32 firmware in <code>ble_morse_key/</code> with PlatformIO.</li>
         <li>Wire a key between GPIO 4 and GND.</li>
-        <li>From this folder, run <code>python -m http.server 8000</code>.</li>
-        <li>Open <code>http://localhost:8000/receiver.html</code> in Chrome and click Connect.</li>
+        <li>From the <code>web/</code> folder, run <code>python -m http.server 8000</code> (or <code>npx http-server -p 8000</code>).</li>
+        <li>Open <code>http://localhost:8000/receiver.html</code> in Chrome / Edge and click Connect.</li>
     </ol>
+    <p style="font-size:0.85rem;color:var(--fg-dim);margin-bottom:0;">
+        You're already running a server, since you're reading this from <code>localhost</code>. If you ever see "Web Bluetooth is not available" — check that the URL bar starts with <code>http://localhost</code>, not <code>file://</code>.
+    </p>
 </div>
 </body>
 </html>

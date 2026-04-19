@@ -79,14 +79,39 @@ When you press the key, the decoded character also prints to serial.
 
 ## Run the web app
 
-The web app is a static site — no build step.
+The web app is a static site — no build step, no dependencies. But you **must serve it over HTTP from `localhost`**; opening the HTML files directly with a `file://` URL will not work, because:
+
+1. **Web Bluetooth requires a secure context.** `localhost` and `https://` qualify. `file://` does not, so `navigator.bluetooth` is `undefined` and Connect will throw.
+2. **ES module imports are blocked under `file://`** in Chrome and Edge by CORS rules on local files. Every `import` in the page would error.
+
+### Easiest: built-in Python server
+
+Python 3 ships with a one-line static server. From the repo root:
 
 ```bash
 cd web
 python -m http.server 8000
 ```
 
-Then open `http://localhost:8000` in Chrome / Edge.
+Leave that terminal open. Then in Chrome / Edge / Brave:
+
+| Page | URL |
+|---|---|
+| Landing / index | `http://localhost:8000/` |
+| Receiver | `http://localhost:8000/receiver.html` |
+| Config | `http://localhost:8000/config.html` |
+| BLE Scanner | `http://localhost:8000/scanner.html` |
+
+Stop the server with `Ctrl+C` in its terminal when you're done.
+
+If port 8000 is taken: `python -m http.server 8080` (or any other free port). On macOS, `python` is sometimes `python3`.
+
+### Alternatives (any of these works)
+
+- **Node:** `npx http-server web -p 8000` (one-time download, no install)
+- **PHP:** `cd web && php -S localhost:8000`
+- **VS Code:** install the **Live Server** extension, right-click any HTML file → "Open with Live Server"
+- **PlatformIO already in VS Code?** Add a tasks.json entry for `python -m http.server` if you want a single button to start it.
 
 ### Pages
 
